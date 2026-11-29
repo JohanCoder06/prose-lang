@@ -195,8 +195,13 @@ function activate(context) {
         diagnosticCollection.delete(document.uri);
       }
     } catch (error) {
-      diagnosticCollection.delete(document.uri);
       output.appendLine(`Syntax check failed: ${error.message}`);
+      if (!document.isClosed && document.version === version) {
+        diagnosticCollection.set(
+          document.uri,
+          diagnosticsFromOutput(document, `Syntax check failed: ${error.message}`)
+        );
+      }
     } finally {
       if (tempDirectory) {
         await fs.rm(tempDirectory, { recursive: true, force: true }).catch((error) => {
@@ -266,7 +271,11 @@ function activate(context) {
         vscode.window.showInformationMessage("Save a Prose file before running it.");
         return;
       }
-      await document.save();
+      const saved = await document.save();
+      if (!saved) {
+        vscode.window.showWarningMessage("Save the Prose file before running it.");
+        return;
+      }
       output.clear();
       output.show(true);
       output.appendLine(`> ${getExecutable()} "${document.uri.fsPath}"`);
@@ -282,6 +291,9 @@ function activate(context) {
         vscode.window.showErrorMessage(
           "Prose CLI not found. Configure prose.executablePath or add Prose to PATH."
         );
+      } else if (result.error && result.code === -1) {
+        output.appendLine(`\nCould not start Prose: ${result.error.message}`);
+        vscode.window.showErrorMessage(`Could not start Prose: ${result.error.message}`);
       } else {
         output.appendLine(`\n[Prose exited with code ${result.code}]`);
       }

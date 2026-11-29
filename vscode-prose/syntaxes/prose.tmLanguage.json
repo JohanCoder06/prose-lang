@@ -5,6 +5,7 @@
     { "include": "#comments" },
     { "include": "#strings" },
     { "include": "#function-declarations" },
+    { "include": "#for-each" },
     { "include": "#builtins" },
     { "include": "#keywords" },
     { "include": "#constants" },
@@ -19,6 +20,18 @@
         {
           "name": "comment.line.number-sign.prose",
           "match": "#.*$"
+        }
+      ]
+    },
+    "for-each": {
+      "patterns": [
+        {
+          "name": "meta.loop.prose",
+          "match": "\\b(for)\\s+(each)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.prose" },
+            "2": { "name": "keyword.control.prose" }
+          }
         }
       ]
     },
@@ -69,7 +82,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.prose",
-          "match": "\\b(?:abs|all|any|append_file|boolean|ceil|change_directory|contains|copy_file|create_directory|current_directory|delete_directory|delete_file|directory_exists|ends_with|error|exit|factorial|file_exists|filter|first|floor|get_env|join|keys|last|length|list_directories|list_files|lower|map|max|min|move_directory|move_file|now|number|path_absolute|path_extension|path_join|path_name|path_parent|pop|pow|print|push|random|read_file|read_line|read_lines|reduce|replace|round|run_process|say|set_env|sleep|split|sqrt|starts_with|string|trim|type|upper|values|write|write_file|write_lines)\\b(?=\\s*\\()"
+          "match": "\\b(?:abs|all|any|append_file|boolean|ceil|change_directory|contains|copy_file|create_directory|current_directory|delete_directory|delete_file|directory_exists|ends_with|error|exit|file_exists|filter|first|floor|get_env|join|keys|last|length|list_directories|list_files|lower|map|max|min|move_directory|move_file|now|number|path_absolute|path_extension|path_join|path_name|path_parent|pop|pow|push|random|read_file|read_line|read_lines|reduce|replace|round|run_process|set_env|sleep|split|sqrt|starts_with|string|trim|type|upper|values|write_file|write_lines)\\b(?=\\s*\\()"
         }
       ]
     },

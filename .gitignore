@@ -18,6 +18,7 @@ TestResults/
 coverage/
 artifacts/
 publish/
+dist/
 *.nupkg
 *.log
 *.tmp
@@ -26,6 +27,11 @@ publish/
 .env
 .env.*
 !.env.example
+
+# VS Code extension development and packages
+vscode-prose/node_modules/
+vscode-prose/*.vsix
+npm-debug.log*
 
 # Operating system files
 .DS_Store

@@ -18,7 +18,17 @@ $script:RuntimeMarkerName = '.prose-owned.json'
 $script:RepoRoot = Split-Path -Parent $PSScriptRoot
 $script:PayloadDirectory = Join-Path $script:RepoRoot 'dist\prose-win-x64'
 $script:IconSource = Join-Path $script:RepoRoot 'assets\prose.ico'
-$script:VsixPath = Join-Path $script:RepoRoot 'dist\Prose-0.1.0.vsix'
+$script:ExtensionVersion = '0.1.0'
+$extensionManifestPath = Join-Path $script:RepoRoot 'vscode-prose\package.json'
+if (Test-Path -LiteralPath $extensionManifestPath -PathType Leaf) {
+    $script:ExtensionVersion = [string]((Get-Content -LiteralPath $extensionManifestPath -Raw | ConvertFrom-Json).version)
+}
+$script:VsixPath = Join-Path $script:RepoRoot ("dist\Prose-" + $script:ExtensionVersion + '.vsix')
+if (-not (Test-Path -LiteralPath $script:VsixPath -PathType Leaf)) {
+    $packagedExtensions = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'dist') `
+        -Filter 'Prose-*.vsix' -File -ErrorAction SilentlyContinue)
+    if ($packagedExtensions.Count -eq 1) { $script:VsixPath = $packagedExtensions[0].FullName }
+}
 $script:Esc = [char]27
 
 function Write-ProseBanner {
@@ -136,6 +146,31 @@ function Assert-InstallationMetadata {
     }
     foreach ($relative in @($Metadata.RuntimeFiles)) {
         $null = Resolve-RuntimeFile ([string]$Metadata.RuntimeDirectory) ([string]$relative)
+    }
+}
+
+function Test-SameRuntimeManifest {
+    param([object[]]$First, [object[]]$Second)
+    $firstPaths = @($First | ForEach-Object { [string]$_ } | Sort-Object -Unique)
+    $secondPaths = @($Second | ForEach-Object { [string]$_ } | Sort-Object -Unique)
+    return [string]::Join("`n", $firstPaths).Equals(
+        [string]::Join("`n", $secondPaths), [StringComparison]::OrdinalIgnoreCase
+    )
+}
+
+function Assert-RuntimeOwnershipMarker {
+    param([string]$RuntimeDirectory, [object]$Metadata)
+    $markerPath = Join-Path $RuntimeDirectory $script:RuntimeMarkerName
+    Assert-NotReparsePoint $markerPath
+    if (-not (Test-Path -LiteralPath $markerPath -PathType Leaf)) {
+        throw "The runtime ownership marker is missing. No files were changed: $RuntimeDirectory"
+    }
+    try { $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json }
+    catch { throw "The runtime ownership marker is unreadable. No files were changed: $RuntimeDirectory" }
+    if ($marker.Product -ne $script:ProductId -or
+        $marker.InstallId -ne $Metadata.InstallId -or
+        -not (Test-SameRuntimeManifest @($marker.RuntimeFiles) @($Metadata.RuntimeFiles))) {
+        throw "The runtime ownership marker does not match the installation manifest. No files were changed: $RuntimeDirectory"
     }
 }
 
@@ -492,7 +527,7 @@ function Invoke-Install {
     $metadataPath = Join-Path $installPath $script:MetadataName
     $runtimePath = Join-Path $installPath $script:RuntimeName
     $metadata = $null
-    Assert-NotReparsePoint $installPath
+    Assert-NoReparsePointInAncestors $installPath
     Assert-NotReparsePoint $metadataPath
     if (Test-Path -LiteralPath $metadataPath -PathType Leaf) {
         try { $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json }
@@ -543,19 +578,16 @@ function Invoke-Install {
     }
     if (Test-Path -LiteralPath $runtimePath -PathType Container) {
         Assert-NoReparsePointsInTree $runtimePath
-        $markerPath = Join-Path $runtimePath $script:RuntimeMarkerName
-        Assert-NotReparsePoint $markerPath
-        if (-not $metadata -or -not (Test-Path -LiteralPath $markerPath -PathType Leaf)) {
+        if (-not $metadata) {
             throw "The runtime directory exists but is not owned by this Prose installation. It was left untouched: $runtimePath"
         }
-        $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
-        if ($marker.Product -ne $script:ProductId -or $marker.InstallId -ne $ownerId) {
-            throw "The runtime ownership marker does not match this installation. It was left untouched: $runtimePath"
-        }
+        Assert-RuntimeOwnershipMarker $runtimePath $metadata
     }
 
+    $createdInstallDirectory = $false
     if (-not (Test-Path -LiteralPath $installPath)) {
         New-Item -ItemType Directory -Path $installPath | Out-Null
+        $createdInstallDirectory = $true
     }
 
     $guid = [Guid]::NewGuid().ToString('N')
@@ -612,7 +644,11 @@ function Invoke-Install {
             }
         }
         $newOwnedFiles.Add($script:RuntimeMarkerName)
-        $marker = [ordered]@{ Product = $script:ProductId; InstallId = $ownerId }
+        $marker = [ordered]@{
+            Product = $script:ProductId
+            InstallId = $ownerId
+            RuntimeFiles = @($newOwnedFiles.ToArray())
+        }
         [System.IO.File]::WriteAllText(
             (Join-Path $stageRuntime $script:RuntimeMarkerName),
             ($marker | ConvertTo-Json),
@@ -687,7 +723,7 @@ function Invoke-Install {
             catch { Write-Status "Previous runtime backup could not be removed: $runtimeBackup" Warning }
         }
         Notify-WindowsEnvironmentChanged
-        Write-Status "Prose $version installed to $installPath" Success
+        Write-Status "$version installed to $installPath" Success
         Write-Status "PATH scope: $selectedScope. Executable: $executablePath" Success
         Write-Host 'Open a new terminal to use the updated PATH. Restart Explorer to refresh .prose icons and associations.'
         return 0
@@ -700,21 +736,24 @@ function Invoke-Install {
             if ($registryApplied -or $associationWritten -or $programKeyCreated) {
                 try {
                     if ($null -ne $classesRoot) {
-                        if ($associationWritten -and $null -ne $associationBefore) {
+                        if ($associationWritten -and $null -ne $associationBefore -and
+                            [string](Get-RegistryDefaultValue $classesRoot '.prose') -eq $programId) {
                             Set-RegistryDefaultFromSnapshot $classesRoot '.prose' $associationBefore
                         }
                         if ($programKeyCreated) {
                             $programKey = $classesRoot.OpenSubKey($programId, $true)
                             if ($null -ne $programKey) {
+                                $isOwnedProgram = $false
                                 try {
-                                    if ([string]$programKey.GetValue('ProseOwner', '') -eq $ownerId) {
-                                        $classesRoot.DeleteSubKeyTree($programId, $false)
-                                    }
+                                    $isOwnedProgram = [string]$programKey.GetValue('ProseOwner', '') -eq $ownerId
                                 } finally { $programKey.Dispose() }
+                                if ($isOwnedProgram) { $classesRoot.DeleteSubKeyTree($programId, $false) }
                             }
                         }
                     }
-                    [Environment]::SetEnvironmentVariable('Path', $pathBefore, (Get-EnvironmentTarget $selectedScope))
+                    if (-not (Test-PathEntryPresent $pathBefore $runtimePath)) {
+                        Set-PathEntry $runtimePath $selectedScope $true
+                    }
                 } catch {
                     Write-Status "Rollback of system integration needs attention: $($_.Exception.Message)" Error
                 }
@@ -722,6 +761,10 @@ function Invoke-Install {
             if ($newRuntimeInstalled -and (Test-Path -LiteralPath $runtimePath)) {
                 if (Test-Path -LiteralPath $stageRuntime) {
                     Remove-Item -LiteralPath $stageRuntime -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                if ($createdInstallDirectory -and (Test-Path -LiteralPath $installPath) -and
+                    @(Get-ChildItem -LiteralPath $installPath -Force).Count -eq 0) {
+                    Remove-Item -LiteralPath $installPath -Force -ErrorAction SilentlyContinue
                 }
                 Move-Item -LiteralPath $runtimePath -Destination $stageRuntime -ErrorAction SilentlyContinue
             }
@@ -749,16 +792,21 @@ function Invoke-Uninstall {
 
     $installPath = Get-FullInstallPath $RequestedPath
     $metadataPath = Join-Path $installPath $script:MetadataName
+    Assert-NoReparsePointInAncestors $installPath
+    Assert-NotReparsePoint $metadataPath
     if (-not (Test-Path -LiteralPath $metadataPath -PathType Leaf)) {
         throw "No Prose-managed installation was found at: $installPath"
     }
     try { $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json }
     catch { throw "Installation metadata is unreadable; files were left untouched: $metadataPath" }
-    if ($metadata.Product -ne $script:ProductId -or
-        -not ([System.IO.Path]::GetFullPath([string]$metadata.InstallDirectory).TrimEnd('\').Equals(
-            $installPath, [StringComparison]::OrdinalIgnoreCase
-        ))) {
-        throw "Installation ownership could not be verified. Files were left untouched: $installPath"
+    Assert-InstallationMetadata $metadata $installPath
+    if ((Test-Path -LiteralPath $metadata.RuntimeDirectory) -and
+        -not (Test-Path -LiteralPath $metadata.RuntimeDirectory -PathType Container)) {
+        throw "The recorded runtime path is not a directory. No files were changed: $($metadata.RuntimeDirectory)"
+    }
+    Assert-NoReparsePointsInTree ([string]$metadata.RuntimeDirectory)
+    if (Test-Path -LiteralPath $metadata.RuntimeDirectory -PathType Container) {
+        Assert-RuntimeOwnershipMarker ([string]$metadata.RuntimeDirectory) $metadata
     }
     if ($metadata.Scope -eq 'Machine' -and -not (Test-IsAdministrator)) {
         Write-Status 'Removing a machine-wide installation requires administrator permission.' Info
@@ -780,11 +828,11 @@ function Invoke-Uninstall {
             }
             $programKey = $classesRoot.OpenSubKey([string]$metadata.ProgId, $true)
             if ($null -ne $programKey) {
+                $isOwnedProgram = $false
                 try {
-                    if ([string]$programKey.GetValue('ProseOwner', '') -eq [string]$metadata.InstallId) {
-                        $classesRoot.DeleteSubKeyTree([string]$metadata.ProgId, $false)
-                    }
+                    $isOwnedProgram = [string]$programKey.GetValue('ProseOwner', '') -eq [string]$metadata.InstallId
                 } finally { $programKey.Dispose() }
+                if ($isOwnedProgram) { $classesRoot.DeleteSubKeyTree([string]$metadata.ProgId, $false) }
             }
         }
 
@@ -893,4 +941,13 @@ try {
         $InstallDir = Get-DefaultInstallDirectory
     }
     $selectedScope = Resolve-InstallScope $Scope (Get-FullInstallPath $InstallDir)
-    $result = Invoke-Install $InstallDir $
+    $result = Invoke-Install $InstallDir $selectedScope $NonInteractive
+    if ($result -eq 0 -and $selectedScope -ne 'Machine') {
+        Offer-VSCodeExtensionInstall $NonInteractive
+    }
+    exit $result
+} catch {
+    Write-Status $_.Exception.Message Error
+    Write-Host 'No unrelated files are removed by this installer. Check the directory and permissions, then try again.'
+    exit 1
+}

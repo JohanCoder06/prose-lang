@@ -18,7 +18,7 @@ Or in VS Code, open **Extensions** → **...** → **Install from VSIX...** and 
 
 ```powershell
 Set-Location .\vscode-prose
-npm ci
+npm install
 npm run package -- --out ..\dist\Prose-0.1.0.vsix
 code --install-extension ..\dist\Prose-0.1.0.vsix
 ```
@@ -65,7 +65,7 @@ Open this directory in VS Code and press **F5** to launch an Extension Developme
 Package the extension with:
 
 ```powershell
-npm ci
+npm install
 npm run package -- --out ..\dist\Prose-0.1.0.vsix
 ```
 

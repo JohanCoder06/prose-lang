@@ -24,6 +24,16 @@ Set-Location .\src\prose
 
 Choose option **1** for standalone publishing or **2** for a normal Release build. The standalone publish writes into `src\prose\stand-alone`; the `.gitignore` excludes generated binaries there but keeps `.prose` scripts.
 
+## Installer and VS Code release
+
+The root `install.bat` launches the PowerShell installer. It expects a published runtime under `dist\prose-win-x64`, the icon in `assets\prose.ico`, and (optionally) the versioned VS Code package in `dist`. Build the complete release artifacts from the repository root with:
+
+```powershell
+.\installer\build-release.ps1
+```
+
+This publishes the actual project, packages the `vscode-prose` extension, and creates the Windows release ZIP. The release build needs .NET 8, Node.js/npm, and the `vsce` command. It does not install Prose or alter PATH or registry settings. See [Windows installation](installation.md) and the [VS Code extension guide](vscode-extension.md) for user-facing instructions.
+
 ## Interpreter structure
 
 The implementation currently lives in `src/prose/Program.cs`:

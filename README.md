@@ -6,31 +6,41 @@ Prose is a small, beginner-friendly scripting language with readable, indentatio
 
 ## Quick start
 
-This checkout currently targets **Windows and .NET 8**.
+### Install on Windows
 
-1. Install the .NET 8 SDK.
-2. From the repository root, build Prose:
+Download and extract the latest Windows release, then run `install.bat`. The installer:
 
-   ```powershell
-   dotnet build .\src\prose\Prose.csproj -c Release
-   ```
+- Installs the self-contained Prose runtime under `%ProgramFiles%\Prose-lang` by default (administrator approval is requested only for this machine-wide install).
+- Adds Prose to `PATH`, registers `.prose` files and the Prose icon, and offers the VS Code extension if the `code` command is available.
+- Preserves unrelated files and existing file associations; use `uninstall.bat` to reverse Prose-owned integration and remove Prose-owned files.
 
-3. Check and run the included tour:
-
-   ```powershell
-   dotnet .\src\prose\bin\Release\net8.0-windows\prose.dll check .\src\prose\stand-alone\first_run.prose
-   dotnet .\src\prose\bin\Release\net8.0-windows\prose.dll run .\src\prose\stand-alone\first_run.prose
-   ```
-
-The tour accepts script arguments and demonstrates the language and automation APIs. It creates a uniquely named temporary directory and removes it when the run completes successfully.
-
-To start the interactive prompt, request it explicitly:
+Open a **new terminal** after installation:
 
 ```powershell
-dotnet .\src\prose\bin\Release\net8.0-windows\prose.dll repl
+prose --help
+prose .\examples\first_run.prose
 ```
 
-Running `prose` with no arguments prints usage help. See [CLI guide](docs/cli.md) for all commands.
+See the [Windows installation guide](docs/installation.md) for user-scope installs, upgrades, uninstalling, troubleshooting, and VS Code setup.
+
+### Build and run from source
+
+This checkout targets **Windows and .NET 8**. To build:
+
+```powershell
+dotnet build .\src\prose\Prose.csproj -c Release
+```
+
+Check and run the included feature tour:
+
+```powershell
+dotnet .\src\prose\bin\Release\net8.0-windows\prose.dll check .\src\prose\stand-alone\first_run.prose
+dotnet .\src\prose\bin\Release\net8.0-windows\prose.dll run .\src\prose\stand-alone\first_run.prose
+```
+
+The tour accepts script arguments and demonstrates language and automation APIs. It creates a uniquely named temporary directory and removes it when the run completes successfully. To start the interactive prompt, use `prose repl` or the built executable's `repl` command.
+
+Running `prose` with no arguments prints usage help. See the [CLI guide](docs/cli.md) for all commands.
 
 ## Build a standalone executable
 
@@ -42,6 +52,14 @@ Set-Location .\src\prose
 ```
 
 Choose **1** to publish a self-contained, single-file Windows x64 executable, or **2** to build the framework-dependent Release version. The standalone executable is written to `src\prose\stand-alone\prose.exe`.
+
+To build the installer ZIP and VS Code VSIX, use the release script (requires .NET 8, Node.js/npm, and `vsce`):
+
+```powershell
+.\installer\build-release.ps1
+```
+
+It creates `dist\Prose-<version>-windows-x64.zip` and `dist\Prose-<version>.vsix`.
 
 ## A taste of Prose
 
@@ -64,6 +82,8 @@ Blocks are introduced with `:` and indented. `to` ranges include both endpoints.
 - [Language reference](docs/language-reference.md)
 - [Built-in functions](docs/built-ins.md)
 - [Command-line guide](docs/cli.md)
+- [Windows installation and VS Code](docs/installation.md)
+- [VS Code extension guide](docs/vscode-extension.md)
 - [Tutorial: your first script](docs/tutorials/first-script.md)
 - [Tutorial: file and task automation](docs/tutorials/automation.md)
 - [Troubleshooting](docs/troubleshooting.md)
@@ -76,6 +96,9 @@ README.md
 .gitignore
 docs/
   tutorials/
+installer/
+assets/
+vscode-prose/
 src/
   prose/
     Program.cs
