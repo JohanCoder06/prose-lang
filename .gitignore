@@ -1,0 +1,33 @@
+# .NET build output
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Standalone publish output (keep the .prose examples)
+src/prose/stand-alone/*.exe
+src/prose/stand-alone/*.dll
+src/prose/stand-alone/*.pdb
+src/prose/stand-alone/*.deps.json
+src/prose/stand-alone/*.runtimeconfig.json
+
+# Test and publish artifacts
+TestResults/
+coverage/
+artifacts/
+publish/
+*.nupkg
+*.log
+*.tmp
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,114 @@
+{
+  "name": "prose-language",
+  "displayName": "Prose Language Support",
+  "description": "Syntax highlighting, snippets, completion, hover help, and CLI diagnostics for Prose scripts.",
+  "version": "0.1.0",
+  "publisher": "prose-lang",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:prose"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "prose",
+        "aliases": [
+          "Prose",
+          "prose"
+        ],
+        "extensions": [
+          ".prose"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "prose",
+        "scopeName": "source.prose",
+        "path": "./syntaxes/prose.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "prose",
+        "path": "./snippets/prose.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "prose.checkFile",
+        "title": "Prose: Check Current File",
+        "category": "Prose"
+      },
+      {
+        "command": "prose.runFile",
+        "title": "Prose: Run Current File",
+        "category": "Prose"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "prose.checkFile",
+          "when": "resourceLangId == prose",
+          "group": "navigation"
+        },
+        {
+          "command": "prose.runFile",
+          "when": "resourceLangId == prose",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "prose.checkFile",
+          "when": "resourceLangId == prose",
+          "group": "navigation"
+        },
+        {
+          "command": "prose.runFile",
+          "when": "resourceLangId == prose",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Prose",
+      "properties": {
+        "prose.executablePath": {
+          "type": "string",
+          "default": "prose.exe",
+          "description": "Path or command name of the Prose CLI executable."
+        },
+        "prose.enableDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the Prose syntax checker for open Prose documents."
+        },
+        "prose.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the Prose syntax checker when a Prose document is saved."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.3.2"
+  }
+}

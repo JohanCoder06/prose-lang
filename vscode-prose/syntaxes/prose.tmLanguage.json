@@ -1,0 +1,129 @@
+{
+  "scopeName": "source.prose",
+  "name": "Prose",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#function-declarations" },
+    { "include": "#builtins" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#numbers" },
+    { "include": "#function-calls" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.prose",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.prose",
+      "begin": "\"",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.prose" }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.prose" }
+      },
+      "patterns": [
+        {
+          "name": "constant.character.escape.prose",
+          "match": "\\\\(?:[nrt\"\\\\{}])"
+        },
+        {
+          "name": "meta.interpolation.prose",
+          "begin": "\\{",
+          "beginCaptures": {
+            "0": { "name": "punctuation.section.interpolation.begin.prose" }
+          },
+          "end": "\\}",
+          "endCaptures": {
+            "0": { "name": "punctuation.section.interpolation.end.prose" }
+          },
+          "patterns": [
+            { "include": "$self" }
+          ]
+        }
+      ]
+    },
+    "function-declarations": {
+      "patterns": [
+        {
+          "name": "meta.function.prose",
+          "match": "\\b(function)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.function.prose" },
+            "2": { "name": "entity.name.function.prose" }
+          }
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.prose",
+          "match": "\\b(?:abs|all|any|append_file|boolean|ceil|change_directory|contains|copy_file|create_directory|current_directory|delete_directory|delete_file|directory_exists|ends_with|error|exit|factorial|file_exists|filter|first|floor|get_env|join|keys|last|length|list_directories|list_files|lower|map|max|min|move_directory|move_file|now|number|path_absolute|path_extension|path_join|path_name|path_parent|pop|pow|print|push|random|read_file|read_line|read_lines|reduce|replace|round|run_process|say|set_env|sleep|split|sqrt|starts_with|string|trim|type|upper|values|write|write_file|write_lines)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.prose",
+          "match": "\\b(?:let|if|otherwise|else|while|for|in|repeat|times|function|return|match|when|is|not|and|or|break|continue|to|say|print|write)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.prose",
+          "match": "\\b(?:true|false|nothing)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.prose",
+          "match": "\\b\\d+(?:\\.\\d+)?\\b"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.prose",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.prose",
+          "match": "\\+=|-=|\\*=|/=|==|!=|<=|>=|[+*/%<>=!-]"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.prose",
+          "match": "[.,:]"
+        },
+        {
+          "name": "punctuation.section.brackets.prose",
+          "match": "[()\\[\\]{}]"
+        }
+      ]
+    }
+  }
+}

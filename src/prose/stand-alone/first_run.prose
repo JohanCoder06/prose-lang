@@ -1,0 +1,198 @@
+# Prose first-run tour
+# Run with: prose run first_run.prose [your arguments...]
+# This script uses a temporary folder and removes it after a successful run.
+
+say "=== Welcome to Prose ==="
+say "Script file: {script_path}"
+say "Arguments: {args}"
+say "Working directory: {current_directory()}"
+
+# Values, strings, interpolation, conversions, and output
+let learner = "scripter"
+let welcome = "Hello, {upper(learner)}!"
+say welcome
+say "This", " is", " one", " line."
+write "write keeps the cursor on this line; "
+print "print adds a newline."
+
+let whole = 42
+let decimal = 3.5
+let is_ready = true
+let empty_value = nothing
+say "Types: {type(whole)}, {type(decimal)}, {type(is_ready)}, {type(empty_value)}"
+say "Conversions: {number("12.5")}, {string(whole)}, {boolean("yes")}"
+say "Escapes: tab\tseparated; next line follows:\nhello!"
+say "String length: {length(welcome)} / {welcome.length}"
+say "Text helpers: {lower(trim("  PROSE  "))}"
+say "Replace: {replace("Prose is neat", "neat", "useful")}"
+say "Starts/ends: {starts_with(welcome, "Hello")} / {ends_with(welcome, "!")}"
+say "Split and join: {join(split("red,green,blue", ","), " | ")}"
+say "Contains text: {contains("automation", "auto")}"
+
+# Arithmetic, comparisons, membership, and short-circuit boolean logic
+let calculation = (whole + 8) * 2 / 4
+say "Arithmetic: {calculation}; remainder: {17 % 5}"
+say "Math helpers: abs(-4), sqrt(81), pow(2, 5) = {abs(-4)}, {sqrt(81)}, {pow(2, 5)}"
+say "Bounds and rounding: {min(3, 8)}, {max(3, 8)}, {floor(3.8)}, {ceil(3.2)}, {round(3.5)}"
+say "Random number (1 through 9): {random(1, 10)}"
+say "Comparisons: {whole is 42}, {whole is not 0}, {3 < 4}, {4 >= 4}"
+say "Membership: {"green" in ["red", "green"]}, {"blue" not in ["red", "green"]}"
+say "Range length and membership: {length(1 to 5)}, {3 in (1 to 5)}"
+let compound = 20
+compound -= 4
+compound *= 2
+compound /= 4
+say "Compound arithmetic: {compound}"
+if is_ready and whole > 0 and not empty_value:
+    say "The condition is true."
+otherwise if whole < 0:
+    say "This branch is not expected."
+else:
+    say "The condition was false."
+
+# Lists and maps: construction, indexing, properties, and mutation
+let numbers = [1, 2, 3, 4, 5]
+let profile = {"name": learner, "level": 1, "active": true}
+say "List: {numbers}; first={first(numbers)}, last={last(numbers)}, length={numbers.length}"
+say "Negative index: {numbers[-1]}"
+let index_demo = [10, 20]
+index_demo[1] = 25
+say "Indexed assignment: {index_demo}"
+say "Map: {profile}; name={profile.name}, level={profile["level"]}"
+say "Missing map key: {profile["nickname"]}"
+say "Map keys: {keys(profile)}"
+say "Map values: {values(profile)}"
+profile.level += 1
+profile["active"] = false
+push(numbers, 6)
+say "After changes: {profile}, {numbers}"
+say "Popped value: {pop(numbers)}; remaining: {numbers}"
+let combined = numbers + [7, 8]
+combined += [9]
+say "Combined lists: {combined}"
+
+# Branching, while/for/repeat loops, break, continue, and inclusive ranges
+let counter = 0
+while counter < 5:
+    counter += 1
+    if counter is 2:
+        continue
+    if counter > 3:
+        break
+    say "While loop: {counter}"
+
+let total = 0
+for each value in 1 to 5:
+    total += value
+say "Sum of the inclusive range 1 to 5: {total}"
+
+say "Looping over a string:"
+for letter in "Prose":
+    write "[{letter}]"
+say ""
+
+say "Looping over map keys:"
+for key in profile:
+    say "{key} = {profile[key]}"
+
+repeat 2 times:
+    say "repeat runs this block"
+
+# Functions, return values, recursion, and higher-order collection helpers
+function square(value):
+    return value * value
+
+function is_even(value):
+    return value % 2 is 0
+
+function is_positive(value):
+    return value > 0
+
+function add_values(left, right):
+    return left + right
+
+function factorial(value):
+    if value <= 1:
+        return 1
+    return value * factorial(value - 1)
+
+say "square(6) = {square(6)}; factorial(6) = {factorial(6)}"
+say "add_values(10, 20) = {add_values(10, 20)}"
+say "map squares: {map(numbers, square)}"
+say "filter evens: {filter(numbers, is_even)}"
+say "reduce sum: {reduce(numbers, 0, add_values)}"
+say "any even / all positive: {any(numbers, is_even)} / {all(numbers, is_positive)}"
+
+# Match statements support literal and inclusive range patterns.
+let score = 87
+match score:
+    when 90 to 100:
+        say "Grade: excellent"
+    when 70 to 89:
+        say "Grade: good"
+    when 0 to 69:
+        say "Grade: keep practicing"
+    otherwise:
+        say "Score is outside the usual range"
+
+# Files, folders, paths, environment variables, and subprocesses
+let original_directory = current_directory()
+let demo_parent = get_env("TEMP")
+if demo_parent is nothing or demo_parent is "":
+    demo_parent = original_directory
+let demo_directory = path_join(demo_parent, ".prose-first-run-" + string(random(10000, 99999)))
+while directory_exists(demo_directory):
+    demo_directory = path_join(demo_parent, ".prose-first-run-" + string(random(10000, 99999)))
+let source_directory = path_join(demo_directory, "source")
+let nested_directory = path_join(source_directory, "nested")
+create_directory(nested_directory)
+say "Created folder: {directory_exists(nested_directory)}"
+
+change_directory(demo_directory)
+say "Changed directory: {current_directory()}"
+change_directory(original_directory)
+
+let notes_path = path_join(source_directory, "notes.txt")
+let report_path = path_join(source_directory, "report.txt")
+let copy_path = path_join(source_directory, "copy.txt")
+let moved_path = path_join(source_directory, "moved.txt")
+write_file(notes_path, "Prose can create files.\n")
+append_file(notes_path, "It can append text, too.\n")
+write_lines(report_path, ["Automation report", "Created by first_run.prose"])
+say "File exists: {file_exists(notes_path)}"
+say "File contents: {read_file(notes_path)}"
+say "Lines joined: {join(read_lines(report_path), " / ")}"
+say "File path parts: {path_name(notes_path)} {path_extension(notes_path)}"
+say "Absolute path: {path_absolute(notes_path)}"
+say "Parent folder: {path_parent(notes_path)}"
+
+copy_file(notes_path, copy_path)
+move_file(copy_path, moved_path)
+say "Files in source: {list_files(source_directory)}"
+say "Subfolders in source: {list_directories(source_directory)}"
+
+let old_setting = get_env("PROSE_FIRST_RUN_DEMO")
+set_env("PROSE_FIRST_RUN_DEMO", "environment works")
+say "Environment variable: {get_env("PROSE_FIRST_RUN_DEMO")}"
+set_env("PROSE_FIRST_RUN_DEMO", old_setting)
+
+let child = run_process("cmd.exe", ["/c", "echo", "Hello", "from", "a", "child", "process"])
+say "Child exit code: {child.exit_code}"
+say "Child output: {trim(child.stdout)}"
+sleep(0)
+say "Current time: {now()}"
+
+# Move the working tree, exercise deletion, and leave the directory clean.
+let archive_directory = path_join(demo_directory, "archive")
+move_directory(source_directory, archive_directory)
+say "Moved folder: {directory_exists(archive_directory)}"
+delete_file(path_join(archive_directory, "moved.txt"))
+delete_directory(demo_directory, true)
+say "Temporary files cleaned up."
+
+# Uncomment these when experimenting interactively:
+# let answer = read_line()
+# error("Use error(message) to stop a script with a Prose error.")
+
+say "=== First-run tour complete ==="
+exit(0)
