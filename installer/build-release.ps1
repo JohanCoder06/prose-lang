@@ -91,8 +91,8 @@ try {
     Copy-Item -LiteralPath $iconIco -Destination (Join-Path $stageDirectory 'assets')
     Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $stageDirectory
     Copy-Item -Path (Join-Path $repoRoot 'docs\*') -Destination (Join-Path $stageDirectory 'docs') -Recurse
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'src\prose\stand-alone\first_run.prose') `
-        -Destination (Join-Path $stageDirectory 'examples')
+    Copy-Item -Path (Join-Path $repoRoot 'examples\*') `
+        -Destination (Join-Path $stageDirectory 'examples') -Recurse
     Copy-Item -LiteralPath $vsixPath -Destination (Join-Path $stageDirectory 'dist')
 
     $runtimeFiles = @(Get-ChildItem -LiteralPath $runtimeOutput -File -Recurse |

@@ -14,6 +14,7 @@ Use this documentation as a guide to the current Prose interpreter in `src/prose
 
 - [File and task automation](tutorials/automation.md)
 - [VS Code extension](vscode-extension.md)
+- [Runnable Prose examples](../examples/README.md)
 - [Troubleshooting](troubleshooting.md)
 - [Development and builds](development.md)
 

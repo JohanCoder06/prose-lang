@@ -1,0 +1,36 @@
+# Lists, maps, named functions, loops, and collection helpers.
+
+function is_passing(score):
+    return score >= 70
+
+function add(total, score):
+    return total + score
+
+function double(number):
+    return number * 2
+
+let scores = [92, 68, 84, 55, 73]
+let passing_scores = filter(scores, is_passing)
+let doubled_scores = map(passing_scores, double)
+let total = reduce(scores, 0, add)
+let average = total / length(scores)
+
+say "Scores: {scores}"
+say "Passing scores: {passing_scores}"
+say "Doubled passing scores: {doubled_scores}"
+say "Average: {round(average)}"
+
+match average:
+    when 90 to 100:
+        say "Overall result: excellent"
+    when 70 to 89:
+        say "Overall result: passing"
+    otherwise:
+        say "Overall result: keep practicing"
+
+let student = {"name": "Ada", "scores": scores, "average": average}
+say "{student.name}'s recorded average is {round(student["average"])}."
+
+say "Each original score:"
+for each score in student.scores:
+    say "- {score}"

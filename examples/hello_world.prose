@@ -1,0 +1,12 @@
+# A small first script. Pass a name after the script path to personalize it.
+# Example: prose run .\examples\hello_world.prose Ada
+
+function greet(name):
+    return "Hello, {name}! Welcome to Prose."
+
+let name = "world"
+if length(args) > 0:
+    name = args[0]
+
+say greet(name)
+say "Today is {now()}."

@@ -1,0 +1,11 @@
+# Demonstrates starting a child process and checking its result.
+# This example uses cmd.exe because the current Prose build targets Windows.
+
+let result = run_process("cmd.exe", ["/d", "/c", "echo", "Hello from a child process"])
+
+if result.exit_code is 0:
+    say "The child process succeeded."
+    say "It printed: {trim(result.stdout)}"
+else:
+    say "The child process failed with exit code {result.exit_code}."
+    say trim(result.stderr)

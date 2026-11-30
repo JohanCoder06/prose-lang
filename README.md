@@ -84,6 +84,7 @@ Blocks are introduced with `:` and indented. `to` ranges include both endpoints.
 - [Command-line guide](docs/cli.md)
 - [Windows installation and VS Code](docs/installation.md)
 - [VS Code extension guide](docs/vscode-extension.md)
+- [Runnable Prose examples](examples/README.md)
 - [Tutorial: your first script](docs/tutorials/first-script.md)
 - [Tutorial: file and task automation](docs/tutorials/automation.md)
 - [Troubleshooting](docs/troubleshooting.md)
@@ -96,6 +97,7 @@ README.md
 .gitignore
 docs/
   tutorials/
+examples/
 installer/
 assets/
 vscode-prose/

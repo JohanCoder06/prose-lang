@@ -1,0 +1,43 @@
+# Creates a unique temporary workspace, writes and copies a report, then
+# removes only the workspace created by this run.
+
+let temp_root = get_env("TEMP")
+if temp_root is nothing or temp_root is "":
+    temp_root = current_directory()
+
+let workspace = path_join(temp_root, "prose-example-" + string(random(10000, 99999)))
+while directory_exists(workspace):
+    workspace = path_join(temp_root, "prose-example-" + string(random(10000, 99999)))
+
+let input_directory = path_join(workspace, "input")
+let output_directory = path_join(workspace, "output")
+create_directory(input_directory)
+create_directory(output_directory)
+
+let source_path = path_join(input_directory, "tasks.txt")
+let report_path = path_join(output_directory, "report.txt")
+let backup_path = path_join(output_directory, "report.backup.txt")
+
+write_lines(source_path, [
+    "Prepare the weekly report",
+    "Review the project files",
+    "Send the finished update"
+])
+
+say "Tasks read from {path_name(source_path)}:"
+for each task in read_lines(source_path):
+    say "- {task}"
+
+write_file(report_path, "Prose automation report\n")
+append_file(report_path, "Generated at {now()}\n")
+append_file(report_path, "Task count: {length(read_lines(source_path))}\n")
+copy_file(report_path, backup_path)
+
+say "Report exists: {file_exists(report_path)}"
+say "Backup exists: {file_exists(backup_path)}"
+say "Output files: {list_files(output_directory)}"
+say "Report contents:"
+say read_file(report_path)
+
+delete_directory(workspace, true)
+say "Removed this example's temporary workspace."
