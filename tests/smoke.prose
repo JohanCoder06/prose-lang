@@ -1,0 +1,32 @@
+let value = 5
+assert(value == 5, "Equality failed")
+assert(value != 4, "Inequality failed")
+
+let remainder = 10
+remainder %= 3
+assert(remainder == 1, "Percent compound assignment failed")
+
+let numbers = [1, 2, 3]
+assert(length(numbers) == 3, "List length failed")
+assert(numbers[0] == 1, "List indexing failed")
+assert(numbers[-1] == 3, "Negative list indexing failed")
+
+let range = 3 to 1
+assert(range[0] == 3, "Range indexing failed")
+assert(range[-1] == 1, "Negative range indexing failed")
+
+let data = {"answer": 42}
+assert(data.answer == 42, "Map property access failed")
+data.answer = 43
+assert(data["answer"] == 43, "Map assignment failed")
+
+function add(a, b):
+    return a + b
+
+assert(add(20, 22) == 42, "Function call failed")
+function double(number):
+    return number * 2
+
+assert(map([1, 2, 3], double) == [2, 4, 6], "Map built-in failed")
+
+say "Prose smoke tests passed."

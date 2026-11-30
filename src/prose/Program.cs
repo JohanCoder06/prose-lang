@@ -29,7 +29,8 @@ public enum T {
 
     // Operators
     Assign, Plus, Minus, Star, Slash, Percent,
-    PlusEq, MinusEq, StarEq, SlashEq,
+    PlusEq, MinusEq, StarEq, SlashEq, PercentEq,
+    NotEqual,
     Lt, Gt, Le, Ge,
 
     // Punctuation
@@ -133,13 +134,14 @@ public class Lexer {
         if (char.IsLetter(c) || c == '_') { LexIdent(); return; }
 
         if (c == '=' && Peek(1) == '=') { Emit(T.Is, "=="); pos += 2; col += 2; return; }
-        if (c == '!' && Peek(1) == '=') { Emit(T.Is, "!="); pos += 2; col += 2; return; }
+        if (c == '!' && Peek(1) == '=') { Emit(T.NotEqual, "!="); pos += 2; col += 2; return; }
         if (c == '<' && Peek(1) == '=') { Emit(T.Le, "<="); pos += 2; col += 2; return; }
         if (c == '>' && Peek(1) == '=') { Emit(T.Ge, ">="); pos += 2; col += 2; return; }
         if (c == '+' && Peek(1) == '=') { Emit(T.PlusEq, "+="); pos += 2; col += 2; return; }
         if (c == '-' && Peek(1) == '=') { Emit(T.MinusEq, "-="); pos += 2; col += 2; return; }
         if (c == '*' && Peek(1) == '=') { Emit(T.StarEq, "*="); pos += 2; col += 2; return; }
         if (c == '/' && Peek(1) == '=') { Emit(T.SlashEq, "/="); pos += 2; col += 2; return; }
+        if (c == '%' && Peek(1) == '=') { Emit(T.PercentEq, "%="); pos += 2; col += 2; return; }
 
         pos++; col++;
         switch (c) {
@@ -358,7 +360,7 @@ public class Parser {
             ExpectEol("assignment");
             return new AssignStmt { Target = expr, Value = value, Line = tok.line };
         }
-        if (Is(T.PlusEq) || Is(T.MinusEq) || Is(T.StarEq) || Is(T.SlashEq)) {
+        if (Is(T.PlusEq) || Is(T.MinusEq) || Is(T.StarEq) || Is(T.SlashEq) || Is(T.PercentEq)) {
             var op = Next().text.Substring(0, 1);
             var value = ParseExpr();
             ExpectEol("compound assignment");
@@ -507,6 +509,8 @@ public class Parser {
             if (Match(T.Is)) {
                 if (Match(T.Not)) left = new BinaryExpr { Left = left, Op = "!=", Right = ParseRange(), Line = left.Line };
                 else left = new BinaryExpr { Left = left, Op = "==", Right = ParseRange(), Line = left.Line };
+            } else if (Match(T.NotEqual)) {
+                left = new BinaryExpr { Left = left, Op = "!=", Right = ParseRange(), Line = left.Line };
             } else if (Match(T.Lt)) left = new BinaryExpr { Left = left, Op = "<", Right = ParseRange(), Line = left.Line };
             else if (Match(T.Gt)) left = new BinaryExpr { Left = left, Op = ">", Right = ParseRange(), Line = left.Line };
             else if (Match(T.Le)) left = new BinaryExpr { Left = left, Op = "<=", Right = ParseRange(), Line = left.Line };
@@ -1165,6 +1169,11 @@ public static class Builtins {
             if (a[0] is StringVal s && double.TryParse(s.V, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d)) return N(d);
             throw new ProseError($"number: cannot convert {a[0].TypeName} '{a[0].Text}' to a number"); });
         B("boolean", a => { Arity(a, 1, "boolean"); return new BoolVal(a[0].Truthy); });
+        B("assert", a => {
+            if (a.Count < 1 || a.Count > 2) throw new ProseError($"assert expects 1 or 2 arguments, got {a.Count}");
+            if (!a[0].Truthy) throw new ProseError(a.Count == 2 ? $"Assertion failed: {a[1].Text}" : "Assertion failed");
+            return NothingVal.I;
+        });
         B("read_line", a => { Arity(a, 0, "read_line"); return S(Console.ReadLine() ?? ""); });
         B("error", a => { AtLeast(a, 1, "error"); throw new ProseError(a[0].Text); });
         B("exit", a => {

@@ -71,7 +71,7 @@ total *= 3
 total /= 2
 ```
 
-Compound assignment supports `+=`, `-=`, `*=`, and `/=`. `+=` also concatenates strings and lists. Assignments may target a variable, list/map index, or map property.
+Compound assignment supports `+=`, `-=`, `*=`, `/=`, and `%=`. `+=` also concatenates strings and lists. Assignments may target a variable, list/map index, or map property.
 
 ## Conditions and truthiness
 

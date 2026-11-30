@@ -35,6 +35,7 @@ const BUILTINS = {
   all: "all(list, function) — True when every callback result is truthy.",
   any: "any(list, function) — True when at least one callback result is truthy.",
   append_file: "append_file(path, text) — Append text to a file.",
+  assert: "assert(condition[, message]) — Stop with an assertion error when the condition is false.",
   boolean: "boolean(value) — Convert a value's truthiness to a boolean.",
   ceil: "ceil(number) — Round up to an integer value.",
   change_directory: "change_directory(path) — Change the process working directory.",
@@ -116,7 +117,9 @@ function execute(executable, args, cwd) {
       args,
       { cwd, windowsHide: true, encoding: "utf8", maxBuffer: 1024 * 1024 },
       (error, stdout, stderr) => {
-        const code = error && Number.isInteger(error.code) ? error.code : 0;
+        const code = error
+          ? (Number.isInteger(error.code) ? error.code : 1)
+          : 0;
         resolve({
           error,
           code,

@@ -48,7 +48,13 @@ The implementation currently lives in `src/prose/Program.cs`:
 
 ## Validation
 
-There is no separate automated test project in this checkout. For a documentation or example change, check the script and run it when it is safe to do so:
+Run the root test runner to build the interpreter, syntax-check the checked-in Prose scripts, and execute the smoke test:
+
+```powershell
+.\test_runner.bat
+```
+
+The smoke tests live in `tests\smoke.prose`. For a focused manual check, use:
 
 ```powershell
 dotnet .\src\prose\bin\Release\net8.0-windows\prose.dll check .\src\prose\stand-alone\first_run.prose

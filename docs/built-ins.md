@@ -11,6 +11,7 @@ Built-ins are available globally. Unless noted otherwise, they require exactly t
 | `string(value)` | Convert a value to its display text. |
 | `number(value)` | Return a number unchanged or parse a numeric string. Invalid and non-finite values are errors. |
 | `boolean(value)` | Return the value's truthiness as a boolean. |
+| `assert(condition[, message])` | Stop with an assertion error when `condition` is false. |
 | `read_line()` | Read one line from standard input; end-of-input returns an empty string. |
 | `error(message)` | Stop execution with a Prose error containing the message. |
 | `exit()` / `exit(code)` | Stop the script and return the optional integer code to the operating system. |
