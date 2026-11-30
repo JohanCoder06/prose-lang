@@ -113,9 +113,9 @@ src/
 
 ## Safety and platform notes
 
-Prose scripts run with the permissions of the user who starts them. File and directory built-ins can modify or delete data, and `run_process` can launch programs. Review scripts before running them, especially calls to `delete_file`, `delete_directory`, `change_directory`, `set_env`, or `run_process`.
+Prose scripts run with the permissions of the user who starts them. File and directory built-ins can modify or delete data, and process built-ins can launch or terminate programs. Review scripts before running them, especially calls to `delete_file`, `delete_directory`, `change_directory`, `set_env`, `run_process`, `start_process`, or `terminate_process`.
 
-The current project targets `net8.0-windows`; the included subprocess example uses `cmd.exe`. Prose does not currently provide a package manager or module/import system.
+The current project targets `net8.0-windows`; the included subprocess example uses `cmd.exe`. Prose supports importing local `.prose` modules, but does not currently provide a package manager.
 
 ## Contributing
 

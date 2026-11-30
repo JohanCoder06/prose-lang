@@ -91,8 +91,13 @@ Paths are interpreted relative to the process working directory unless they are 
 | `move_directory(source, destination)` | Move a directory. |
 | `list_files(path[, pattern])` | Return matching files directly inside a directory; default pattern is `*`. |
 | `list_directories(path[, pattern])` | Return matching child directories; default pattern is `*`. |
+| `list_files(path, pattern, recursive)` / `list_directories(path, pattern, recursive)` | Include descendants when `recursive` is true. |
+| `find_files(path[, pattern])` / `find_directories(path[, pattern])` | Search descendants recursively; the pattern defaults to `*`. |
+| `file_info(path)` | Return file `name`, `full_path`, `extension`, `size`, UTC timestamps, and `is_read_only`. Missing files are errors. |
+| `directory_info(path)` | Return directory `name`, `full_path`, and UTC creation/modification timestamps. Missing directories are errors. |
+| `watch_directory(path, seconds)` | Watch the directory and all descendants for the specified duration; return event maps with `type` (`created`, `modified`, or `deleted`) and full `path`. |
 
-File listing patterns use the platform's .NET wildcard pattern syntax. Listing is non-recursive and results are sorted case-insensitively.
+File listing patterns use the platform's .NET wildcard pattern syntax. Results are full paths sorted case-insensitively.
 
 ## Paths and working directory
 
@@ -130,4 +135,40 @@ say trim(result.stdout)
 - `exit_code`: process exit code
 
 A nonzero child exit code is returned normally and should be checked by the script. Process-launch and working-directory errors are reported as runtime errors. The current build targets Windows, so `cmd.exe` examples are Windows-specific.
+
+| Function | Behavior |
+| --- | --- |
+| `process_id()` | Return the current Prose process ID. |
+| `start_process(executable, arguments[, working_directory])` | Launch a child without waiting and return its process ID. |
+| `wait_process(pid)` | Wait for a child started by this interpreter; return its exit code. |
+| `terminate_process(pid[, force])` | Terminate a child started by this interpreter. `force` defaults to false and requests termination of its process tree when true. Returns false if the process has already exited. |
+
+Process-control functions only manage child processes started by the current interpreter. Use `wait_process` after termination to collect the exit code and release the process handle.
+
+## Modules
+
+Import a `.prose` file by a path string or string variable. Relative module paths resolve against the importing script's directory. An optional namespace keeps module names grouped:
+
+```prose
+import "libraries/math.prose" as math
+say math.add(2, 3)
+
+import "libraries/constants.prose"
+say answer
+```
+
+Module-level variables and functions are imported. Namespaced imports expose them as properties of a map-like namespace; unnamespaced imports add them to the current scope. Circular imports are reported as errors.
+
+## JSON
+
+JSON objects and arrays become mutable Prose maps and lists; JSON null becomes `nothing`. Modify values with normal map/list assignment, then write the updated structure:
+
+```prose
+let settings = read_json("settings.json")
+settings.theme = "dark"
+settings.items[0] = "updated"
+write_json("settings.json", settings, true)
+```
+
+`parse_json(text)` parses a JSON string, `read_json(path)` reads and parses a file, and `write_json(path, value[, pretty])` writes a JSON-compatible value (pretty printing defaults to false). `to_json(value[, pretty])` returns serialized JSON text. Only finite numbers, strings, booleans, `nothing`, lists, and maps can be serialized.
 

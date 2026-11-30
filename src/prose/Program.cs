@@ -3,12 +3,15 @@
 //  MIT License · contributions welcome
 // ============================================================================
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
 
 #nullable enable
 
@@ -270,6 +273,7 @@ public class ReturnStmt : Stmt { public Expr? Value; }
 public class MatchStmt : Stmt { public Expr Subject = null!; public List<(Expr Pattern, List<Stmt> Body)> Arms = new(); public List<Stmt> Otherwise = new(); }
 public class BreakStmt : Stmt { }
 public class ContinueStmt : Stmt { }
+public class ImportStmt : Stmt { public Expr Path = null!; public string? Namespace; }
 
 public class NumberExpr : Expr { public double Value; }
 public class StringExpr : Expr { public List<object> Parts = new(); }
@@ -342,6 +346,7 @@ public class Parser {
 
     Stmt ParseStatement() {
         var tok = Peek();
+        if (Is(T.Ident) && Peek().text == "import") return ParseImport();
         if (Is(T.Let)) return ParseLet();
         if (Is(T.If)) return ParseIf();
         if (Is(T.While)) return ParseWhile();
@@ -368,6 +373,18 @@ public class Parser {
         }
         ExpectEol("expression");
         return new ExprStmt { E = expr, Line = tok.line };
+    }
+
+    Stmt ParseImport() {
+        var tok = Next();
+        var path = ParseExpr();
+        string? moduleNamespace = null;
+        if (Is(T.Ident) && Peek().text == "as") {
+            Next();
+            moduleNamespace = Expect(T.Ident, "namespace name after 'as'").text;
+        }
+        ExpectEol("'import'");
+        return new ImportStmt { Path = path, Namespace = moduleNamespace, Line = tok.line };
     }
 
     Stmt ParseLet() {
@@ -737,6 +754,7 @@ public class Environment {
     readonly Dictionary<string, Value> vars = new();
     readonly Environment? parent;
     public Environment(Environment? p = null) { parent = p; }
+    public IEnumerable<KeyValuePair<string, Value>> LocalValues => vars;
 
     public void Define(string name, Value v) => vars[name] = v;
 
@@ -780,10 +798,17 @@ public class ExitSignal : Exception {
 // ============================================================================
 public class Interpreter {
     public Environment Global = new();
-    public Interpreter(IEnumerable<string>? scriptArgs = null, string? scriptPath = null) {
+    readonly HashSet<string> moduleStack;
+    public readonly Dictionary<int, Process> ChildProcesses = new();
+    public string ScriptPath { get; }
+    public Interpreter(IEnumerable<string>? scriptArgs = null, string? scriptPath = null, HashSet<string>? sharedModuleStack = null) {
+        ScriptPath = scriptPath ?? "";
+        moduleStack = sharedModuleStack ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (sharedModuleStack == null && !string.IsNullOrEmpty(ScriptPath))
+            moduleStack.Add(Path.GetFullPath(ScriptPath));
         Builtins.Install(this);
         Global.Define("args", new ListVal((scriptArgs ?? Array.Empty<string>()).Select(x => (Value)new StringVal(x)).ToList()));
-        Global.Define("script_path", new StringVal(scriptPath ?? ""));
+        Global.Define("script_path", new StringVal(ScriptPath));
     }
 
     public void Run(List<Stmt> program) {
@@ -851,6 +876,32 @@ public class Interpreter {
             }
             case FunctionStmt fn: {
                 env.Define(fn.Name, new FnVal { Body = fn.Body, Params = fn.Params, Env = env, Name = fn.Name });
+                return NothingVal.I;
+            }
+            case ImportStmt import: {
+                var requestedPath = Eval(import.Path, env) as StringVal
+                    ?? throw new ProseError("import: module path must be a string", import.Line);
+                var baseDirectory = string.IsNullOrEmpty(ScriptPath)
+                    ? Directory.GetCurrentDirectory()
+                    : Path.GetDirectoryName(Path.GetFullPath(ScriptPath))!;
+                var fullPath = Path.GetFullPath(Path.IsPathRooted(requestedPath.V)
+                    ? requestedPath.V
+                    : Path.Combine(baseDirectory, requestedPath.V));
+                if (!File.Exists(fullPath)) throw new FileNotFoundException($"Module not found: {fullPath}", fullPath);
+                if (!moduleStack.Add(fullPath))
+                    throw new ProseError($"Circular module import detected: {fullPath}", import.Line);
+                try {
+                    var module = new Interpreter(scriptPath: fullPath, sharedModuleStack: moduleStack);
+                    var statements = new Parser(new Lexer(File.ReadAllText(fullPath)).Scan()).ParseProgram();
+                    module.Run(statements);
+                    var exports = module.Global.LocalValues
+                        .Where(entry => entry.Key != "args" && entry.Key != "script_path" && entry.Value is not BuiltinVal)
+                        .ToDictionary(entry => entry.Key, entry => entry.Value);
+                    if (import.Namespace != null) env.Define(import.Namespace, new MapVal(exports));
+                    else foreach (var export in exports) env.Define(export.Key, export.Value);
+                } finally {
+                    moduleStack.Remove(fullPath);
+                }
                 return NothingVal.I;
             }
             case ReturnStmt ret: throw new ReturnSignal(ret.Value == null ? NothingVal.I : Eval(ret.Value, env), ret.Line);
@@ -1265,14 +1316,82 @@ public static class Builtins {
         B("move_file", a => { Arity(a, 2, "move_file"); File.Move(Str(a, 0, "move_file").V, Str(a, 1, "move_file").V); return NothingVal.I; });
         B("move_directory", a => { Arity(a, 2, "move_directory"); Directory.Move(Str(a, 0, "move_directory").V, Str(a, 1, "move_directory").V); return NothingVal.I; });
         B("list_files", a => {
-            if (a.Count < 1 || a.Count > 2) throw new ProseError("list_files expects 1 or 2 arguments");
+            if (a.Count < 1 || a.Count > 3) throw new ProseError("list_files expects 1 to 3 arguments");
             var pattern = a.Count == 2 ? Str(a, 1, "list_files").V : "*";
-            return new ListVal(Directory.GetFiles(Str(a, 0, "list_files").V, pattern).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).Select(S).ToList());
+            if (a.Count == 3) pattern = Str(a, 1, "list_files").V;
+            var recursive = a.Count == 3 && Bool(a, 2, "list_files");
+            var search = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
+            return new ListVal(Directory.GetFiles(Str(a, 0, "list_files").V, pattern, search).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).Select(S).ToList());
         });
         B("list_directories", a => {
-            if (a.Count < 1 || a.Count > 2) throw new ProseError("list_directories expects 1 or 2 arguments");
+            if (a.Count < 1 || a.Count > 3) throw new ProseError("list_directories expects 1 to 3 arguments");
             var pattern = a.Count == 2 ? Str(a, 1, "list_directories").V : "*";
-            return new ListVal(Directory.GetDirectories(Str(a, 0, "list_directories").V, pattern).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).Select(S).ToList());
+            if (a.Count == 3) pattern = Str(a, 1, "list_directories").V;
+            var recursive = a.Count == 3 && Bool(a, 2, "list_directories");
+            var search = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
+            return new ListVal(Directory.GetDirectories(Str(a, 0, "list_directories").V, pattern, search).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).Select(S).ToList());
+        });
+        B("find_files", a => {
+            if (a.Count < 1 || a.Count > 2) throw new ProseError("find_files expects 1 or 2 arguments");
+            var directory = Str(a, 0, "find_files").V;
+            var pattern = a.Count == 2 ? Str(a, 1, "find_files").V : "*";
+            return new ListVal(Directory.GetFiles(directory, pattern, SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).Select(S).ToList());
+        });
+        B("find_directories", a => {
+            if (a.Count < 1 || a.Count > 2) throw new ProseError("find_directories expects 1 or 2 arguments");
+            var directory = Str(a, 0, "find_directories").V;
+            var pattern = a.Count == 2 ? Str(a, 1, "find_directories").V : "*";
+            return new ListVal(Directory.GetDirectories(directory, pattern, SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).Select(S).ToList());
+        });
+        B("file_info", a => {
+            Arity(a, 1, "file_info");
+            var info = new FileInfo(Str(a, 0, "file_info").V);
+            info.Refresh();
+            if (!info.Exists) throw new FileNotFoundException($"File not found: {info.FullName}", info.FullName);
+            return new MapVal(new Dictionary<string, Value> {
+                ["name"] = S(info.Name), ["full_path"] = S(info.FullName), ["extension"] = S(info.Extension),
+                ["size"] = N(info.Length), ["created_utc"] = S(info.CreationTimeUtc.ToString("O")),
+                ["modified_utc"] = S(info.LastWriteTimeUtc.ToString("O")), ["accessed_utc"] = S(info.LastAccessTimeUtc.ToString("O")),
+                ["is_read_only"] = new BoolVal(info.IsReadOnly),
+            });
+        });
+        B("directory_info", a => {
+            Arity(a, 1, "directory_info");
+            var info = new DirectoryInfo(Str(a, 0, "directory_info").V);
+            info.Refresh();
+            if (!info.Exists) throw new DirectoryNotFoundException($"Directory not found: {info.FullName}");
+            return new MapVal(new Dictionary<string, Value> {
+                ["name"] = S(info.Name), ["full_path"] = S(info.FullName),
+                ["created_utc"] = S(info.CreationTimeUtc.ToString("O")),
+                ["modified_utc"] = S(info.LastWriteTimeUtc.ToString("O")),
+            });
+        });
+        B("watch_directory", a => {
+            Arity(a, 2, "watch_directory");
+            var directory = Str(a, 0, "watch_directory").V;
+            var seconds = Num(a, 1, "watch_directory");
+            if (!double.IsFinite(seconds) || seconds < 0 || seconds > int.MaxValue / 1000d)
+                throw new ProseError("watch_directory: duration must be between zero and approximately 24 days");
+            var events = new ConcurrentQueue<(string Type, string Path)>();
+            var errors = new ConcurrentQueue<Exception>();
+            using var watcher = new FileSystemWatcher(directory) {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite |
+                    NotifyFilters.CreationTime | NotifyFilters.Size,
+            };
+            watcher.Created += (_, e) => events.Enqueue(("created", e.FullPath));
+            watcher.Changed += (_, e) => events.Enqueue(("modified", e.FullPath));
+            watcher.Deleted += (_, e) => events.Enqueue(("deleted", e.FullPath));
+            watcher.Error += (_, e) => errors.Enqueue(e.GetException());
+            watcher.EnableRaisingEvents = true;
+            Thread.Sleep((int)(seconds * 1000));
+            if (errors.TryDequeue(out var watchError))
+                throw new ProseError($"watch_directory: {watchError.Message}");
+            return new ListVal(events.Select(item => (Value)new MapVal(new Dictionary<string, Value> {
+                ["type"] = S(item.Type), ["path"] = S(item.Path),
+            })).ToList());
         });
         B("current_directory", a => { Arity(a, 0, "current_directory"); return S(Directory.GetCurrentDirectory()); });
         B("change_directory", a => { Arity(a, 1, "change_directory"); Directory.SetCurrentDirectory(Str(a, 0, "change_directory").V); return NothingVal.I; });
@@ -1316,6 +1435,101 @@ public static class Builtins {
                 ["exit_code"] = N(process.ExitCode),
             });
         });
+        B("process_id", a => { Arity(a, 0, "process_id"); return N(Process.GetCurrentProcess().Id); });
+        B("start_process", a => {
+            if (a.Count < 2 || a.Count > 3) throw new ProseError("start_process expects an executable, an argument list, and an optional working directory");
+            var startInfo = new ProcessStartInfo {
+                FileName = Str(a, 0, "start_process").V,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            foreach (var argument in Lst(a, 1, "start_process").Items) startInfo.ArgumentList.Add(argument.Text);
+            if (a.Count == 3) startInfo.WorkingDirectory = Str(a, 2, "start_process").V;
+            var process = Process.Start(startInfo)
+                ?? throw new ProseError($"Could not start process '{startInfo.FileName}'");
+            interp.ChildProcesses.Add(process.Id, process);
+            return N(process.Id);
+        });
+        B("wait_process", a => {
+            Arity(a, 1, "wait_process");
+            var pid = a[0].AsInteger(0);
+            if (!interp.ChildProcesses.TryGetValue(pid, out var process))
+                throw new ProseError($"wait_process: process {pid} was not started by this Prose interpreter");
+            process.WaitForExit();
+            var exitCode = process.ExitCode;
+            interp.ChildProcesses.Remove(pid);
+            process.Dispose();
+            return N(exitCode);
+        });
+        B("terminate_process", a => {
+            if (a.Count < 1 || a.Count > 2) throw new ProseError("terminate_process expects a process ID and an optional force boolean");
+            var pid = a[0].AsInteger(0);
+            if (!interp.ChildProcesses.TryGetValue(pid, out var process))
+                throw new ProseError($"terminate_process: process {pid} was not started by this Prose interpreter");
+            var force = a.Count == 2 && Bool(a, 1, "terminate_process");
+            if (process.HasExited) return new BoolVal(false);
+            try {
+                process.Kill(force);
+                return new BoolVal(true);
+            } catch (InvalidOperationException) {
+                if (process.HasExited) return new BoolVal(false);
+                throw;
+            }
+        });
+        B("parse_json", a => { Arity(a, 1, "parse_json"); return ParseJson(Str(a, 0, "parse_json").V); });
+        B("read_json", a => { Arity(a, 1, "read_json"); return ParseJson(File.ReadAllText(Str(a, 0, "read_json").V)); });
+        B("write_json", a => {
+            if (a.Count < 2 || a.Count > 3) throw new ProseError("write_json expects a path, a value, and an optional pretty boolean");
+            var pretty = a.Count == 3 && Bool(a, 2, "write_json");
+            File.WriteAllText(Str(a, 0, "write_json").V, SerializeJson(a[1], pretty));
+            return NothingVal.I;
+        });
+        B("to_json", a => {
+            if (a.Count < 1 || a.Count > 2) throw new ProseError("to_json expects a value and an optional pretty boolean");
+            var pretty = a.Count == 2 && Bool(a, 1, "to_json");
+            return S(SerializeJson(a[0], pretty));
+        });
+    }
+
+    static Value ParseJson(string json) {
+        using var document = JsonDocument.Parse(json);
+        return FromJson(document.RootElement);
+    }
+
+    static Value FromJson(JsonElement element) => element.ValueKind switch {
+        JsonValueKind.Null => NothingVal.I,
+        JsonValueKind.True => new BoolVal(true),
+        JsonValueKind.False => new BoolVal(false),
+        JsonValueKind.String => new StringVal(element.GetString()!),
+        JsonValueKind.Number => JsonNumber(element.GetDouble()),
+        JsonValueKind.Array => new ListVal(element.EnumerateArray().Select(FromJson).ToList()),
+        JsonValueKind.Object => JsonObject(element),
+        _ => throw new ProseError($"Unsupported JSON value: {element.ValueKind}"),
+    };
+
+    static Value JsonNumber(double number) => double.IsFinite(number)
+        ? new NumberVal(number)
+        : throw new ProseError("JSON number is outside the supported finite range");
+
+    static Value JsonObject(JsonElement element) {
+        var properties = new Dictionary<string, Value>();
+        foreach (var property in element.EnumerateObject())
+            properties[property.Name] = FromJson(property.Value);
+        return new MapVal(properties);
+    }
+
+    static string SerializeJson(Value value, bool pretty) {
+        object? Convert(Value item) => item switch {
+            NothingVal => null,
+            BoolVal boolean => boolean.V,
+            NumberVal number when double.IsFinite(number.V) => number.V,
+            NumberVal => throw new ProseError("JSON numbers must be finite"),
+            StringVal text => text.V,
+            ListVal list => list.Items.Select(Convert).ToList(),
+            MapVal map => map.Items.ToDictionary(pair => pair.Key, pair => Convert(pair.Value)),
+            _ => throw new ProseError($"Cannot serialize a {item.TypeName} as JSON"),
+        };
+        return JsonSerializer.Serialize(Convert(value), new JsonSerializerOptions { WriteIndented = pretty });
     }
 }
 

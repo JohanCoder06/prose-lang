@@ -183,6 +183,20 @@ say map([1, 2, 3], double)
 
 Calling a function with the wrong number of arguments is an error. `return` is only valid inside a function.
 
+## Modules
+
+Import reusable `.prose` files with `import "path"`; use `as name` to expose the module through a namespace:
+
+```prose
+import "libraries/math.prose" as math
+say math.add(2, 3)
+
+import "libraries/constants.prose"
+say answer
+```
+
+Paths are resolved relative to the importing script. Module-level functions and variables are imported. Namespaced imports expose these values as properties of the namespace; unnamespaced imports add them to the current scope. Circular imports are errors.
+
 ## Match
 
 `match` selects the first matching `when` arm. Patterns can be values or numeric ranges; `otherwise` (or `else`) is the fallback:

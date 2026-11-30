@@ -29,4 +29,58 @@ function double(number):
 
 assert(map([1, 2, 3], double) == [2, 4, 6], "Map built-in failed")
 
+function is_created(event):
+    return event.type == "created"
+
+function is_modified(event):
+    return event.type == "modified"
+
+function is_deleted(event):
+    return event.type == "deleted"
+
+let temporary = path_join(current_directory(), "prose-feature-smoke-" + string(random(1000000)))
+let nested = path_join(temporary, "nested")
+create_directory(nested)
+let source_file = path_join(nested, "sample.txt")
+write_file(source_file, "sample")
+assert(length(find_files(temporary, "*.txt")) == 1, "Recursive wildcard search failed")
+assert(length(list_files(temporary, "*.txt", true)) == 1, "Recursive listing failed")
+assert(length(find_directories(temporary)) == 1, "Recursive directory search failed")
+let file_metadata = file_info(source_file)
+assert(file_metadata.name == "sample.txt" and file_metadata.size == 6, "File metadata failed")
+assert(directory_info(nested).full_path == path_absolute(nested), "Directory metadata failed")
+
+let library_path = path_join(temporary, "library.prose")
+write_file(path_join(temporary, "secondary.prose"), "let module_value = 40\nfunction add_two(value):\n    return value + 2\n")
+write_file(library_path, "import \"secondary.prose\" as helpers\nlet exported_value = helpers.module_value\nfunction add_two(value):\n    return helpers.add_two(value)\n")
+import library_path as library
+assert(library.add_two(library.exported_value) == 42, "Namespaced module import failed")
+import library_path
+assert(add_two(exported_value) == 42, "Unnamespaced module import failed")
+
+let json_path = path_join(temporary, "data.json")
+write_json(json_path, {"items": [1, 2], "active": true}, true)
+let json_value = read_json(json_path)
+json_value.items[0] = 42
+json_value.label = "updated"
+write_json(json_path, json_value)
+let parsed_json = parse_json(read_file(json_path))
+assert(parsed_json.items[0] == 42 and parsed_json.label == "updated", "JSON read, modify, and write failed")
+assert(parse_json(to_json([nothing, false, "text"])) == [nothing, false, "text"], "JSON parse/stringify failed")
+
+let child_pid = start_process("cmd.exe", ["/d", "/c", "exit", "7"])
+assert(child_pid > 0 and process_id() > 0, "Process ID retrieval failed")
+assert(wait_process(child_pid) == 7, "Waiting for a child process failed")
+let terminated_id = start_process("cmd.exe", ["/d", "/c", "ping -n 20 127.0.0.1 >nul"])
+assert(terminate_process(terminated_id, true), "Terminating a child process failed")
+wait_process(terminated_id)
+
+let writer_id = start_process("cmd.exe", ["/d", "/c", "echo watched> watched.txt & echo changed>> watched.txt & ping -n 2 127.0.0.1 >nul & del watched.txt"], temporary)
+let changes = watch_directory(temporary, 5)
+assert(wait_process(writer_id) == 0, "Watcher test process failed")
+assert(any(changes, is_created), "File watcher did not report file creation")
+assert(any(changes, is_modified), "File watcher did not report file modification")
+assert(any(changes, is_deleted), "File watcher did not report file deletion")
+delete_directory(temporary, true)
+
 say "Prose smoke tests passed."
