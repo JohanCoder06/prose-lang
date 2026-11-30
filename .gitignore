@@ -5,6 +5,8 @@
 *.user
 *.suo
 *.cache
+*.exe
+dist\prose-win-x64\*
 
 # Standalone publish output (keep the .prose examples)
 src/prose/stand-alone/*.exe
