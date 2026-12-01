@@ -1,4 +1,7 @@
 # Prose
+<p align="center">
+  <img src="assets/prose-icon.png" alt="Prose Logo" width="280">
+</p>
 
 Prose is a small, beginner-friendly scripting language with readable, indentation-based syntax. It includes variables, functions, lists and maps, control flow, string interpolation, and built-ins for common automation tasks such as editing files, working with directories, reading environment variables, and starting processes.
 
@@ -26,6 +29,9 @@ See the [Windows installation guide](docs/installation.md) for user-scope instal
 ### Build and run from source
 
 This checkout targets **Windows and .NET 8**. To build:
+
+For Ease-Of-Use a Batch script has been provided at ".\src\prose\build.bat" for Easy Building.
+Or you can use the following Methods:
 
 ```powershell
 dotnet build .\src\prose\Prose.csproj -c Release
